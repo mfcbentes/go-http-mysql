@@ -5,6 +5,14 @@ import (
 	"net/http"
 )
 
+// Struct do produto
+type Produto struct {
+	ID        uint    `json:"id"`
+	Nome      string  `json:"nome"`
+	Categoria string  `json:"categoria"`
+	Valor     float64 `json:"valor"`
+}
+
 func main() {
 	// Endpoint para a rota raiz ("/") que chama a função HelloWorld
 	http.HandleFunc("/", HelloWorld)
