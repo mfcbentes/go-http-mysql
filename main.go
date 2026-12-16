@@ -2,6 +2,7 @@ package main
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
@@ -30,8 +31,9 @@ func main() {
 	db := Conexao()
 	defer db.Close()
 
-	// Endpoint para a rota raiz ("/") que chama a função HelloWorld
+	// Endpoints HTTP
 	http.HandleFunc("/", HelloWorld)
+	http.HandleFunc("/produtos", cadastrarProdutoHandler(db))
 
 	// Inicia o servidor HTTP na porta 8181
 	log.Println("Servidor iniciado na porta 8181")
@@ -111,4 +113,38 @@ func cadastrarProdutoDB(db *sql.DB, produto Produto) (uint, error) {
 	}
 
 	return uint(id), nil
+}
+
+// Função para lidar com a requisição HTTP de cadastro de produto
+func cadastrarProdutoHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		// Configuração do cabeçalho da resposta
+		w.Header().Set("Content-Type", "application/json")
+
+		var produto Produto
+
+		// Decodifica o corpo da requisição JSON para a struct Produto
+		if err := json.NewDecoder(r.Body).Decode(&produto); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			//http.Error(w, "Erro ao decodificar JSON: "+err.Error(), http.StatusBadRequest)
+			fmt.Fprint(w, `{"error": "Erro ao decodificar JSON"}`)
+			return
+		}
+
+		// Chama a função cadastrarProdutoDB para inserir o produto no banco de dados MySQL
+		id, err := cadastrarProdutoDB(db, produto)
+		if err != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+			//http.Error(w, "Erro ao cadastrar produto: "+err.Error(), http.StatusInternalServerError)
+			fmt.Fprint(w, `{"error": "Erro ao cadastrar produto"}`)
+			return
+		}
+
+		// Atualiza o ID do produto com o valor retornado pelo banco de dados MySQL
+		produto.ID = id
+
+		// Retorna uma resposta JSON com o produto cadastrado e o status HTTP 201 (Created)
+		w.WriteHeader(http.StatusCreated)
+		json.NewEncoder(w).Encode(produto)
+	}
 }
