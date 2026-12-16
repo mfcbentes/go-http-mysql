@@ -92,3 +92,23 @@ func HelloWorld(w http.ResponseWriter, r *http.Request) {
 	//w.Write([]byte(`{"message": "Hello, World!"}`))
 	fmt.Fprint(w, `{"message": "Hello, World!"}`)
 }
+
+// Função para cadastrar um produto no banco de dados MySQL
+func cadastrarProdutoDB(db *sql.DB, produto Produto) (uint, error) {
+
+	query := "INSERT INTO produtos (nome, categoria, valor) VALUES (?, ?, ?)"
+
+	// Executa a query de inserção no banco de dados MySQL usando os valores do produto fornecido
+	result, err := db.Exec(query, produto.Nome, produto.Categoria, produto.Valor)
+	if err != nil {
+		return 0, err
+	}
+
+	// Obtém o ID do último registro inserido no banco de dados MySQL
+	id, err := result.LastInsertId()
+	if err != nil {
+		return 0, err
+	}
+
+	return uint(id), nil
+}
