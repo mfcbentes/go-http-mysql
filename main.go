@@ -37,6 +37,7 @@ func main() {
 	http.HandleFunc("POST /produtos", cadastrarProdutoHandler(db))
 	http.HandleFunc("GET /produtos", listarProdutosHandler(db))
 	http.HandleFunc("GET /produtos/{id}", listarProdutoPorIDHandler(db))
+	http.HandleFunc("GET /produtos/busca", listarProdutoPorNomeHandler(db))
 
 	// Inicia o servidor HTTP na porta 8181
 	log.Println("Servidor iniciado na porta 8181")
@@ -255,5 +256,57 @@ func listarProdutoPorIDHandler(db *sql.DB) http.HandlerFunc {
 		// Retorna uma resposta JSON com o produto e o status HTTP 200 (OK)
 		w.WriteHeader(http.StatusOK)
 		json.NewEncoder(w).Encode(produto)
+	}
+}
+
+// Função para listar produtos por nome no banco de dados MySQL
+func listarProdutoPorNomeDB(db *sql.DB, nome string) ([]Produto, error) {
+	query := "SELECT id, nome, categoria, valor FROM produtos WHERE nome LIKE ?"
+
+	var produtos []Produto
+
+	// Executa a query para selecionar os produtos com o nome fornecido no banco de dados MySQL
+	rows, err := db.Query(query, "%"+nome+"%")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	// Itera sobre os resultados da query e adiciona cada produto à lista de produtos
+	for rows.Next() {
+		var produto Produto
+		if err := rows.Scan(&produto.ID, &produto.Nome, &produto.Categoria, &produto.Valor); err != nil {
+			return nil, err
+		}
+		produtos = append(produtos, produto)
+	}
+	// Verifica se ocorreu algum erro durante a iteração
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return produtos, nil
+}
+
+// Função para lidar com a requisição HTTP de listagem de produtos por nome
+func listarProdutoPorNomeHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		// Configuração do cabeçalho da resposta
+		w.Header().Set("Content-Type", "application/json")
+
+		// Obtém o nome do produto a partir da URL da requisição
+		nome := r.URL.Query().Get("nome")
+
+		// Chama a função listarProdutoPorNomeDB para obter os produtos com o nome fornecido no banco de dados MySQL
+		produtos, err := listarProdutoPorNomeDB(db, nome)
+		if err != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+			fmt.Fprint(w, `{"error": "Erro ao listar produtos por nome"}`)
+			return
+		}
+
+		// Retorna uma resposta JSON com a lista de produtos e o status HTTP 200 (OK)
+		w.WriteHeader(http.StatusOK)
+		json.NewEncoder(w).Encode(produtos)
 	}
 }
