@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 
 	_ "github.com/go-sql-driver/mysql"
 	"github.com/joho/godotenv"
@@ -35,6 +36,7 @@ func main() {
 	http.HandleFunc("GET /", HelloWorld)
 	http.HandleFunc("POST /produtos", cadastrarProdutoHandler(db))
 	http.HandleFunc("GET /produtos", listarProdutosHandler(db))
+	http.HandleFunc("GET /produtos/{id}", listarProdutoPorIDHandler(db))
 
 	// Inicia o servidor HTTP na porta 8181
 	log.Println("Servidor iniciado na porta 8181")
@@ -199,5 +201,59 @@ func listarProdutosHandler(db *sql.DB) http.HandlerFunc {
 		// Retorna uma resposta JSON com a lista de produtos e o status HTTP 200 (OK)
 		w.WriteHeader(http.StatusOK)
 		json.NewEncoder(w).Encode(produtos)
+	}
+}
+
+// Função para listar um produto específico pelo ID no banco de dados MySQL
+func listarProdutoPorID(db *sql.DB, id uint) (*Produto, error) {
+	query := "SELECT id, nome, categoria, valor FROM produtos WHERE id = ?"
+
+	var produto Produto
+
+	// Executa a query para selecionar o produto com o ID fornecido no banco de dados MySQL
+	row := db.QueryRow(query, id)
+	if err := row.Scan(&produto.ID, &produto.Nome, &produto.Categoria, &produto.Valor); err != nil {
+		if err == sql.ErrNoRows {
+			return nil, nil // Produto não encontrado
+		}
+		return nil, err // Outro erro ocorreu
+	}
+	return &produto, nil
+}
+
+// Função para lidar com a requisição HTTP de listagem de produto por ID
+func listarProdutoPorIDHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		// Configuração do cabeçalho da resposta
+		w.Header().Set("Content-Type", "application/json")
+
+		// Obtém o ID do produto a partir da URL da requisição
+		idStr := r.PathValue("id")
+
+		// Converte o ID de string para inteiro
+		id, err := strconv.Atoi(idStr)
+		if err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprint(w, `{"error": "Falha ao converter ID para inteiro"}`)
+			return
+		}
+
+		// Chama a função listarProdutoPorID para obter o produto com o ID fornecido no banco de dados MySQL
+		produto, err := listarProdutoPorID(db, uint(id))
+		if err != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+			fmt.Fprint(w, `{"error": "Erro ao listar produto por ID"}`)
+			return
+		}
+
+		if produto == nil {
+			w.WriteHeader(http.StatusNotFound)
+			fmt.Fprint(w, `{"error": "Produto não encontrado"}`)
+			return
+		}
+
+		// Retorna uma resposta JSON com o produto e o status HTTP 200 (OK)
+		w.WriteHeader(http.StatusOK)
+		json.NewEncoder(w).Encode(produto)
 	}
 }
