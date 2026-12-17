@@ -37,7 +37,8 @@ func main() {
 	http.HandleFunc("POST /produtos", cadastrarProdutoHandler(db))
 	http.HandleFunc("GET /produtos", listarProdutosHandler(db))
 	http.HandleFunc("GET /produtos/{id}", listarProdutoPorIDHandler(db))
-	http.HandleFunc("GET /produtos/busca", listarProdutoPorNomeHandler(db))
+	http.HandleFunc("GET /produtos/nome", listarProdutoPorNomeHandler(db))
+	http.HandleFunc("GET /produtos/categoria", listarProdutosPorCategoriaHandler(db))
 
 	// Inicia o servidor HTTP na porta 8181
 	log.Println("Servidor iniciado na porta 8181")
@@ -302,6 +303,60 @@ func listarProdutoPorNomeHandler(db *sql.DB) http.HandlerFunc {
 		if err != nil {
 			w.WriteHeader(http.StatusInternalServerError)
 			fmt.Fprint(w, `{"error": "Erro ao listar produtos por nome"}`)
+			return
+		}
+
+		// Retorna uma resposta JSON com a lista de produtos e o status HTTP 200 (OK)
+		w.WriteHeader(http.StatusOK)
+		json.NewEncoder(w).Encode(produtos)
+	}
+}
+
+// Função para listar produtos por categoria no banco de dados MySQL
+func listarProdutosPorCategoriaDB(db *sql.DB, categoria string) ([]Produto, error) {
+	query := "SELECT id, nome, categoria, valor FROM produtos WHERE categoria = ?"
+
+	var produtos []Produto
+
+	// Executa a query para selecionar os produtos com a categoria fornecida no banco de dados MySQL
+	rows, err := db.Query(query, categoria)
+	if err != nil {
+		return nil, err
+	}
+
+	defer rows.Close()
+
+	// Itera sobre os resultados da query e adiciona cada produto à lista de produtos
+	for rows.Next() {
+		var produto Produto
+		if err := rows.Scan(&produto.ID, &produto.Nome, &produto.Categoria, &produto.Valor); err != nil {
+			return nil, err
+		}
+		produtos = append(produtos, produto)
+	}
+
+	// Verifica se ocorreu algum erro durante a iteração
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return produtos, nil
+}
+
+// Função para lidar com a requisição HTTP de listagem de produtos por categoria
+func listarProdutosPorCategoriaHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		// Configuração do cabeçalho da resposta
+		w.Header().Set("Content-Type", "application/json")
+
+		// Obtém a categoria do produto a partir da URL da requisição
+		categoria := r.URL.Query().Get("categoria")
+
+		// Chama a função listarProdutosPorCategoriaDB para obter os produtos com a categoria fornecida no banco de dados MySQL
+		produtos, err := listarProdutosPorCategoriaDB(db, categoria)
+		if err != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+			fmt.Fprint(w, `{"error": "Erro ao listar produtos por categoria"}`)
 			return
 		}
 
