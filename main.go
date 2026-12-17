@@ -32,8 +32,9 @@ func main() {
 	defer db.Close()
 
 	// Endpoints HTTP
-	http.HandleFunc("/", HelloWorld)
-	http.HandleFunc("/produtos", cadastrarProdutoHandler(db))
+	http.HandleFunc("GET /", HelloWorld)
+	http.HandleFunc("POST /produtos", cadastrarProdutoHandler(db))
+	http.HandleFunc("GET /produtos", listarProdutosHandler(db))
 
 	// Inicia o servidor HTTP na porta 8181
 	log.Println("Servidor iniciado na porta 8181")
@@ -146,5 +147,57 @@ func cadastrarProdutoHandler(db *sql.DB) http.HandlerFunc {
 		// Retorna uma resposta JSON com o produto cadastrado e o status HTTP 201 (Created)
 		w.WriteHeader(http.StatusCreated)
 		json.NewEncoder(w).Encode(produto)
+	}
+}
+
+// Função para listar todos os produtos cadastrados no banco de dados MySQL
+func listarProdutosDB(db *sql.DB) ([]Produto, error) {
+	query := "SELECT id, nome, categoria, valor FROM produtos"
+
+	var produtos []Produto
+
+	// Executa a query para selecionar todos os produtos cadastrados no banco de dados MySQL
+	rows, err := db.Query(query)
+	if err != nil {
+		return nil, err
+	}
+
+	defer rows.Close()
+
+	// Itera sobre os resultados da query e adiciona cada produto à lista de produtos
+	for rows.Next() {
+		var produto Produto
+		if err := rows.Scan(&produto.ID, &produto.Nome, &produto.Categoria, &produto.Valor); err != nil {
+			return nil, err
+		}
+		produtos = append(produtos, produto)
+	}
+
+	// Verifica se ocorreu algum erro durante a iteração
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return produtos, nil
+}
+
+// Função para lidar com a requisição HTTP de listagem de produtos
+func listarProdutosHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		// Configuração do cabeçalho da resposta
+		w.Header().Set("Content-Type", "application/json")
+
+		// Chama a função listarProdutosDB para obter a lista de produtos cadastrados no banco de dados MySQL
+		produtos, err := listarProdutosDB(db)
+		if err != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+			//http.Error(w, "Erro ao listar produtos: "+err.Error(), http.StatusInternalServerError)
+			fmt.Fprint(w, `{"error": "Erro ao listar produtos"}`)
+			return
+		}
+
+		// Retorna uma resposta JSON com a lista de produtos e o status HTTP 200 (OK)
+		w.WriteHeader(http.StatusOK)
+		json.NewEncoder(w).Encode(produtos)
 	}
 }
