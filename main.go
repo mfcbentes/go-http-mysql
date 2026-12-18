@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -40,6 +41,7 @@ func main() {
 	http.HandleFunc("GET /produtos/nome", listarProdutoPorNomeHandler(db))
 	http.HandleFunc("GET /produtos/categoria", listarProdutosPorCategoriaHandler(db))
 	http.HandleFunc("GET /produtos/categoria-nome", listarProdutosPorCategoriaEPorNomeHandler(db))
+	http.HandleFunc("PUT /produtos/{id}", alterarProdutoHandler(db))
 
 	// Inicia o servidor HTTP na porta 8181
 	log.Println("Servidor iniciado na porta 8181")
@@ -419,5 +421,82 @@ func listarProdutosPorCategoriaEPorNomeHandler(db *sql.DB) http.HandlerFunc {
 		// Retorna uma resposta JSON com a lista de produtos e o status HTTP 200 (OK)
 		w.WriteHeader(http.StatusOK)
 		json.NewEncoder(w).Encode(produtos)
+	}
+}
+
+// Função para alterar um produto no banco de dados MySQL
+func alterarProdutoDB(db *sql.DB, produto Produto) error {
+	// Inicia uma transação
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+
+	// Garante o rollback caso a transação não seja confirmada
+	defer tx.Rollback()
+
+	// Verifica se o produto existe
+	var existe bool
+
+	queryExiste := "SELECT EXISTS(SELECT 1 FROM produtos WHERE id = ?)"
+
+	if err := tx.QueryRow(queryExiste, produto.ID).Scan(&existe); err != nil {
+		return err
+	}
+
+	if !existe {
+		return sql.ErrNoRows
+	}
+
+	// Atualiza o produto
+	queryUpdate := "UPDATE produtos SET nome = ?, categoria = ?, valor = ? WHERE id = ?"
+
+	_, err = tx.Exec(queryUpdate, produto.Nome, produto.Categoria, produto.Valor, produto.ID)
+	if err != nil {
+		return err
+	}
+
+	// Confirma a transação
+	return tx.Commit()
+}
+
+func alterarProdutoHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+
+		idStr := r.PathValue("id")
+
+		id, err := strconv.Atoi(idStr)
+		if err != nil || id <= 0 {
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprint(w, `{"error": "ID inválido"}`)
+			return
+		}
+
+		var produto Produto
+
+		if err := json.NewDecoder(r.Body).Decode(&produto); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprint(w, `{"error": "Erro ao decodificar JSON"}`)
+			return
+		}
+
+		// Atribui o ID recebido pela URL
+		produto.ID = uint(id)
+
+		if err := alterarProdutoDB(db, produto); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				w.WriteHeader(http.StatusNotFound)
+				fmt.Fprint(w, `{"error": "Produto não encontrado"}`)
+				return
+			}
+
+			w.WriteHeader(http.StatusInternalServerError)
+			fmt.Fprint(w, `{"error": "Erro ao alterar produto"}`)
+			return
+		}
+
+		w.WriteHeader(http.StatusOK)
+		json.NewEncoder(w).Encode(produto)
 	}
 }
