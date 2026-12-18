@@ -42,6 +42,7 @@ func main() {
 	http.HandleFunc("GET /produtos/categoria", listarProdutosPorCategoriaHandler(db))
 	http.HandleFunc("GET /produtos/categoria-nome", listarProdutosPorCategoriaEPorNomeHandler(db))
 	http.HandleFunc("PUT /produtos/{id}", alterarProdutoHandler(db))
+	http.HandleFunc("DELETE /produtos/{id}", excluirProdutoHandler(db))
 
 	// Inicia o servidor HTTP na porta 8181
 	log.Println("Servidor iniciado na porta 8181")
@@ -498,5 +499,57 @@ func alterarProdutoHandler(db *sql.DB) http.HandlerFunc {
 
 		w.WriteHeader(http.StatusOK)
 		json.NewEncoder(w).Encode(produto)
+	}
+}
+
+// Função para excluir um produto no banco de dados MySQL
+func excluirProdutoDB(db *sql.DB, id uint) error {
+	query := "DELETE FROM produtos WHERE id = ?"
+
+	result, err := db.Exec(query, id)
+	if err != nil {
+		return err
+	}
+
+	// Verifica se algum registro foi excluído.
+	linhasAfetadas, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if linhasAfetadas == 0 {
+		return sql.ErrNoRows
+	}
+
+	return nil
+}
+
+// Função para lidar com a requisição HTTP de exclusão de produto
+func excluirProdutoHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+
+		idStr := r.PathValue("id")
+
+		id, err := strconv.Atoi(idStr)
+		if err != nil || id <= 0 {
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprint(w, `{"error": "ID inválido"}`)
+			return
+		}
+
+		err = excluirProdutoDB(db, uint(id))
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				w.WriteHeader(http.StatusNotFound)
+				fmt.Fprint(w, `{"error": "Produto não encontrado"}`)
+				return
+			}
+
+			w.WriteHeader(http.StatusInternalServerError)
+			fmt.Fprint(w, `{"error": "Erro ao excluir o produto"}`)
+			return
+		}
+
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
