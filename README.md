@@ -1,10 +1,12 @@
-# API de Gerenciamento de Produtos
+# Gerenciamento de Produtos
 
 API REST desenvolvida em **Golang** com o objetivo de praticar a criação de endpoints HTTP e a integração com banco de dados MySQL utilizando os pacotes nativos `net/http` e `database/sql`.
 
 O projeto implementa operações de cadastro, consulta, atualização e exclusão de produtos, além de consultas com filtros por nome e categoria.
 
-A proposta foi trabalhar diretamente com os recursos disponibilizados pelo Go, sem utilizar frameworks web ou ORMs, permitindo entender melhor como funcionam as requisições HTTP, o tratamento das respostas e a execução de comandos SQL.
+O repositório também inclui uma interface web em **React** e **TypeScript**, na pasta `front/`, que consome a API.
+
+No backend, a proposta foi trabalhar diretamente com os recursos disponibilizados pelo Go, sem utilizar frameworks web ou ORMs, permitindo entender melhor como funcionam as requisições HTTP, o tratamento das respostas e a execução de comandos SQL.
 
 ## Tecnologias utilizadas
 
@@ -15,6 +17,15 @@ A proposta foi trabalhar diretamente com os recursos disponibilizados pelo Go, s
 - **go-sql-driver/mysql:** driver responsável pela comunicação entre Go e MySQL.
 - **godotenv:** carregamento das variáveis de ambiente a partir do arquivo `.env`.
 - **encoding/json:** conversão de dados entre JSON e structs do Go.
+
+### Frontend
+
+- **React + TypeScript:** construção da interface.
+- **Vite:** servidor de desenvolvimento e build.
+- **Tailwind CSS v4** e **shadcn/ui (Base UI):** estilização e componentes.
+- **Lucide React:** ícones.
+- **Zustand:** gerenciamento de estado.
+- **React Hook Form** e **Zod:** formulário e validação.
 
 ## Funcionalidades
 
@@ -31,6 +42,26 @@ A API disponibiliza as seguintes operações:
 - Suporte a CORS por meio de um middleware.
 
 Também foram implementados tratamentos básicos de erros, validação de parâmetros recebidos nas rotas e utilização de códigos de status HTTP para indicar o resultado das operações.
+
+### Interface web
+
+![Tela de gestão de produtos com indicadores, formulário de cadastro e tabela de produtos](docs/images/front-produtos.png)
+
+- Indicadores de total de produtos, valor do catálogo e categorias.
+- Cadastro e edição com validação dos campos.
+- Exclusão com diálogo de confirmação.
+- Busca por nome ou categoria na lista carregada.
+
+## Estrutura do frontend
+
+```text
+front/src/
+├── components/   # formulário, tabela, indicadores e componentes ui/
+├── domain/       # tipos, validação e formatação
+├── services/     # comunicação com a API
+├── stores/       # estado com Zustand
+└── App.tsx       # composição da tela
+```
 
 ## CORS
 
@@ -81,6 +112,7 @@ Antes de executar a aplicação, você precisará ter instalado:
 
 - Go 1.22 ou superior.
 - MySQL Server.
+- Node.js 20.19+ ou 22.12+, com npm (para o frontend).
 - Git.
 
 ### 1. Clone o repositório
@@ -138,6 +170,28 @@ Após a inicialização, a API estará disponível em:
 ```text
 http://localhost:8181
 ```
+
+### 6. Execute o frontend
+
+Com a API em execução, abra outro terminal na raiz do projeto:
+
+```bash
+cd front
+npm install
+npm run dev
+```
+
+Acesse o endereço exibido no terminal (normalmente `http://localhost:5173`).
+
+A URL padrão da API é `http://localhost:8181`. Para usar outra, crie o arquivo `front/.env.local`:
+
+```env
+VITE_API_URL=http://localhost:8181
+```
+
+Variáveis `VITE_` são incluídas no código enviado ao navegador, portanto não guarde segredos nelas.
+
+Para gerar o build de produção, execute `npm run build` dentro de `front/`.
 
 ## Exemplos de utilização
 
@@ -260,6 +314,7 @@ Durante sua construção, trabalhei com conceitos importantes como:
 - Utilização de variáveis de ambiente.
 - Operações CRUD e códigos de status HTTP.
 - Middlewares e CORS.
+- Integração entre um frontend React e uma API Go.
 
 A ideia foi entender o funcionamento desses recursos diretamente, construindo uma API sem depender de frameworks ou ferramentas de abstração de banco de dados.
 
