@@ -46,9 +46,28 @@ func main() {
 
 	// Inicia o servidor HTTP na porta 8181
 	log.Println("Servidor iniciado na porta 8181")
-	if err := http.ListenAndServe(":8181", nil); err != nil {
+	if err := http.ListenAndServe(":8181", corsMiddleware(http.DefaultServeMux)); err != nil {
 		log.Fatal("Erro ao iniciar o servidor:", err)
 	}
+}
+
+// corsMiddleware adiciona os cabeçalhos CORS às respostas HTTP e permite requisições de diferentes origens.
+// Ele deve ser usado como um middleware envolvendo os handlers HTTP.
+func corsMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Adiciona os cabeçalhos CORS à resposta HTTP
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		// Permite requisições de diferentes métodos HTTP (GET, POST, PUT, DELETE, OPTIONS)
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+		// Permite requisições com o cabeçalho "Content-Type"
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		// Se a requisição for do tipo OPTIONS, retorna No Content sem processar o handler principal
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func Conexao() *sql.DB {
