@@ -28,8 +28,23 @@ A API disponibiliza as seguintes operações:
 - Pesquisa combinando nome e categoria.
 - Atualização de produtos existentes.
 - Exclusão de produtos.
+- Suporte a CORS por meio de um middleware.
 
 Também foram implementados tratamentos básicos de erros, validação de parâmetros recebidos nas rotas e utilização de códigos de status HTTP para indicar o resultado das operações.
+
+## CORS
+
+O middleware `corsMiddleware` permite que aplicações web de outras origens consumam a API. Ele envolve o handler HTTP e adiciona os seguintes cabeçalhos às respostas:
+
+| Cabeçalho                      | Valor                             |
+| ------------------------------ | --------------------------------- |
+| `Access-Control-Allow-Origin`  | `*`                               |
+| `Access-Control-Allow-Methods` | `GET, POST, PUT, DELETE, OPTIONS` |
+| `Access-Control-Allow-Headers` | `Content-Type`                    |
+
+Requisições `OPTIONS`, usadas no _preflight_ do navegador, recebem `204 No Content` sem chegar ao handler principal.
+
+**Atenção:** a liberação de qualquer origem (`*`) é adequada para estudos. Em produção, restrinja às origens do seu frontend.
 
 ## Estrutura dos dados
 
@@ -224,7 +239,7 @@ A aplicação utiliza códigos de status HTTP para representar os resultados das
 | ------ | --------------------------------------------- |
 | 200    | Requisição realizada com sucesso              |
 | 201    | Produto cadastrado                            |
-| 204    | Produto excluído                              |
+| 204    | Produto excluído ou preflight CORS atendido   |
 | 400    | Parâmetro ou JSON inválido                    |
 | 404    | Produto não encontrado                        |
 | 500    | Erro interno ou falha na operação com o banco |
@@ -244,6 +259,7 @@ Durante sua construção, trabalhei com conceitos importantes como:
 - Tratamento de erros.
 - Utilização de variáveis de ambiente.
 - Operações CRUD e códigos de status HTTP.
+- Middlewares e CORS.
 
 A ideia foi entender o funcionamento desses recursos diretamente, construindo uma API sem depender de frameworks ou ferramentas de abstração de banco de dados.
 
